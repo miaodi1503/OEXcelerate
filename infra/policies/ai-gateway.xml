@@ -1,0 +1,51 @@
+<!--
+  APIM policy: AI-Gateway API (Layer 2)
+  Fronts the Azure OpenAI / Foundry model inference endpoint for the hosted
+  agent's outbound model calls. This is where token governance belongs, because
+  APIM understands the Azure OpenAI schema here. Model responses may stream, so
+  the backend is not buffered; token metering uses the GenAI policies which
+  parse streamed usage.
+-->
+<policies>
+  <inbound>
+    <base />
+    <!-- APIM authenticates to Azure OpenAI with its managed identity. -->
+    <authentication-managed-identity resource="https://cognitiveservices.azure.com" />
+    <set-backend-service backend-id="aoai" />
+
+    <!-- Resolve the per-user attribution key. Layer-0 (agui-edge) stamps the
+         end-user's stable object id onto X-User-Id; prefer it so token cost and
+         limits attribute to the human, not the shared agent identity. Falls back
+         to the caller IP when the header is absent (e.g. a call path that has not
+         yet propagated the header end-to-end). See README "Cost attribution". -->
+    <set-variable name="userId" value="@{
+      var uid = context.Request.Headers.GetValueOrDefault(&quot;X-User-Id&quot;, &quot;&quot;);
+      return string.IsNullOrEmpty(uid) ? context.Request.IpAddress : uid;
+    }" />
+
+    <!-- Hard token limit per user (source of truth for token/cost control). -->
+    <azure-openai-token-limit
+      counter-key="@((string)context.Variables[&quot;userId&quot;])"
+      tokens-per-minute="100000"
+      estimate-prompt-tokens="true"
+      remaining-tokens-header-name="x-ratelimit-remaining-tokens"
+      tokens-consumed-header-name="x-ratelimit-consumed-tokens" />
+
+    <!-- Emit token usage to Application Insights / Azure Monitor for per-user
+         cost attribution and observability. This policy is only valid in inbound;
+         it meters the streamed response internally. -->
+    <azure-openai-emit-token-metric namespace="oexcelerate-genai">
+      <dimension name="Caller" value="@((string)context.Variables[&quot;userId&quot;])" />
+      <dimension name="API" value="@(context.Api.Name)" />
+    </azure-openai-emit-token-metric>
+  </inbound>
+  <backend>
+    <forward-request timeout="300" buffer-response="false" />
+  </backend>
+  <outbound>
+    <base />
+  </outbound>
+  <on-error>
+    <base />
+  </on-error>
+</policies>

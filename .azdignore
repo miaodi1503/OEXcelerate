@@ -1,0 +1,48 @@
+# Virtual environments
+.venv
+demovenv
+oexcelerate/
+
+# Python caches
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Secrets / environment
+.env
+.env.*
+!.env.example
+
+# Large data assets (not needed at runtime — ingested separately)
+data/
+
+# Archived / legacy code
+legacy-archive/
+config/prompts/archive/
+
+# Local dev-only entrypoints
+app_devui.py
+
+# Runtime workflow checkpoint state
+.checkpoints/
+
+# Version control / editor metadata
+.git
+.gitignore
+.azure
+.azd
+*.log
+.DS_Store
+Thumbs.db
+
+# Frontend build artifacts
+ui/node_modules/
+ui/dist/
+ui/*.zip
+
+# Deployment/runtime logs not needed in package
+webapp_logs/
+webapp_logs_unzipped/
+uilogs/

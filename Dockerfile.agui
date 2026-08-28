@@ -1,0 +1,15 @@
+# AG-UI translator (edge tier) container image.
+# Runs app_agui.py: AG-UI (SSE) <-> Responses translation, forwarding to the
+# Foundry hosted agent via APIM. Stateless and horizontally scalable.
+FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+
+WORKDIR /app
+
+COPY requirements.txt ./
+RUN uv pip install --system --prerelease=allow -r requirements.txt
+
+COPY app_agui.py ./
+
+EXPOSE 8090
+
+CMD ["python", "app_agui.py"]

@@ -1,0 +1,88 @@
+<!--
+  APIM policy: AGUI-Edge API (Layer 0)
+  Fronts the AG-UI translator container for the browser. This is the browser's
+  only entry point, so it enforces the END-USER identity boundary that neither
+  Layer 1 nor Layer 2 can (their callers are the translator MI / hosted agent).
+
+  This path carries streaming SSE, so NO response-body policies are used (they
+  would buffer and break the stream). Throttling is per authenticated USER, not
+  per connection, keyed on the user's `oid` claim.
+-->
+<policies>
+  <inbound>
+    <base />
+    <!-- Answer the browser's CORS preflight and stamp allow-origin headers.
+         The browser calls this edge API cross-origin from the UI container. -->
+    <cors allow-credentials="false" terminate-unmatched-request="false">
+      <allowed-origins>
+        <origin>{{ui-allowed-origin}}</origin>
+      </allowed-origins>
+      <allowed-methods>
+        <method>GET</method>
+        <method>POST</method>
+        <method>OPTIONS</method>
+      </allowed-methods>
+      <allowed-headers>
+        <header>*</header>
+      </allowed-headers>
+      <expose-headers>
+        <header>x-ratelimit-remaining-calls</header>
+      </expose-headers>
+    </cors>
+
+    <choose>
+      <when condition="@({{auth-enabled}})">
+        <!-- Authenticate the END USER by the delegated token the BFF acquires.
+            accessTokenVersion=2 => aud = the gateway app's client-id GUID. The
+            delegated scope must be present in the `scp` claim. -->
+        <validate-jwt header-name="Authorization" failed-validation-httpcode="401" require-scheme="Bearer">
+          <openid-config url="https://login.microsoftonline.com/{{tenant-id}}/v2.0/.well-known/openid-configuration" />
+          <audiences>
+            <audience>{{api-audience}}</audience>
+          </audiences>
+          <required-claims>
+            <claim name="scp" match="any" separator=" ">
+              <value>Agent.Access</value>
+            </claim>
+          </required-claims>
+        </validate-jwt>
+
+        <!-- Resolve the user id once (stable object id `oid`, then `sub`, then IP)
+            so the throttle key and the downstream header agree. Jwt.Claims values
+            are string arrays, hence FirstOrDefault(). -->
+        <set-variable name="userId" value="@{
+          var jwt = context.Request.Headers.GetValueOrDefault(&quot;Authorization&quot;, &quot;&quot;).Split(' ').Last().AsJwt();
+          return jwt?.Claims.GetValueOrDefault(&quot;oid&quot;, new string[]{})?.FirstOrDefault() ?? jwt?.Subject ?? context.Request.IpAddress;
+        }" />
+      </when>
+      <otherwise>
+        <!-- no JWT required or parsed for test, fallback to caller IP -->
+        <set-variable name="userId" value="@(context.Request.IpAddress)" />
+      </otherwise>
+    </choose>
+
+    <!-- Per-USER request throttling. This is the throttle Layer 1 could not do,
+         because there the caller is the single translator identity. -->
+    <rate-limit-by-key calls="60" renewal-period="60"
+      counter-key="@((string)context.Variables[&quot;userId&quot;])"
+      remaining-calls-header-name="x-ratelimit-remaining-calls" />
+
+    <!-- Propagate the user id downstream so the translator (and, later, the
+         token-metering policies) can attribute activity to a specific user. -->
+    <set-header name="X-User-Id" exists-action="override">
+      <value>@((string)context.Variables["userId"])</value>
+    </set-header>
+
+    <set-backend-service backend-id="agui-translator" />
+  </inbound>
+  <backend>
+    <!-- Stream the AG-UI SSE straight through: do not buffer. -->
+    <forward-request timeout="300" buffer-response="false" />
+  </backend>
+  <outbound>
+    <base />
+  </outbound>
+  <on-error>
+    <base />
+  </on-error>
+</policies>

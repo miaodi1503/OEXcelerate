@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
+
+name: foundry-agents-demo
+services:
+    agui-translator:
+        project: .
+        host: appservice
+        language: python
+    oexcelerate-workflow:
+        project: .
+        host: azure.ai.agent
+        language: python
+        config:
+            container:
+                resources:
+                    cpu: "0.5"
+                    memory: 1Gi
+    ui:
+        project: ./ui
+        # The Node BFF serves the React bundle and handles authenticated uploads.
+        # Deploy it as an Azure App Service instead of a Container App.
+        host: appservice
+        language: js
+hooks:
+    postprovision:
+        windows:
+            name: postprovision
+            kind: pwsh
+            shell: pwsh
+            run: azd env get-values > .env
+        posix:
+            shell: sh
+            run: azd env get-values > .env

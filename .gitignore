@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Virtual environments
+.venv/
+demovenv/
+oexcelerate/          # local project virtual environment
+
+# Secrets / environment
+.env
+.env.*
+!.env.example
+
+# Data / uploads
+data/
+*.zip                 # local deployment packages and collected logs
+
+# Azure / azd
+.azure/
+.azd/
+
+# Generated local module
+memory.py
+
+# Runtime workflow checkpoint state
+.checkpoints/
+
+# Logs and diagnostics
+*.log
+uilogs/
+webapp_logs/
+webapp_logs_unzipped/
+azd-ai-agents-*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

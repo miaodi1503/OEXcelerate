@@ -1,0 +1,45 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "location": {
+            "value": "${AZURE_LOCATION}"
+        },
+        "modelDeploymentName": {
+            "value": "${AZURE_AI_MODEL_DEPLOYMENT_NAME=gpt-5.6-luna}"
+        },
+        "modelCapacity": {
+            "value": "${AZURE_MODEL_CAPACITY=150}"
+        },
+        "accountName": {
+            "value": "${AZURE_AI_ACCOUNT_NAME=oefoundry}"
+        },
+        "projectName": {
+            "value": "${AZURE_AI_PROJECT_NAME=proj-default}"
+        },
+        "principalId": {
+            "value": "${AZURE_PRINCIPAL_ID}"
+        },
+        "principalType": {
+            "value": "User"
+        },
+        "createRoleAssignments": {
+            "value": "${CREATE_ROLE_ASSIGNMENTS=false}"
+        },
+        "existingFoundryUserRoleAssignmentId": {
+            "value": "${EXISTING_FOUNDRY_USER_ROLE_ASSIGNMENT_ID=}"
+        },
+        "existingProjectOpenAiUserRoleAssignmentId": {
+            "value": "${EXISTING_PROJECT_OPENAI_USER_ROLE_ASSIGNMENT_ID=}"
+        },
+        "existingStorageBlobDataContributorRoleAssignmentId": {
+            "value": "${EXISTING_STORAGE_BLOB_DATA_CONTRIBUTOR_ROLE_ASSIGNMENT_ID=}"
+        },
+        "storageAccountName": {
+            "value": "${AZURE_STORAGE_ACCOUNT_NAME=strp4drxvibd3wk}"
+        },
+        "blobContainerName": {
+            "value": "${AZURE_STORAGE_CONTAINER_NAME=oe-uploads}"
+        }
+    }
+}

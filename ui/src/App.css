@@ -1,0 +1,360 @@
+:root {
+    --bg: #f8fafc;
+    --panel: #ffffff;
+    --panel-soft: #e2e8f0;
+    --accent: #0284c7;
+    --user: #2563eb;
+    --text: #0f172a;
+    --muted: #64748b;
+    color-scheme: light;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+}
+
+.app {
+    max-width: 1200px;
+    margin: 0 auto;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+    gap: 12px;
+}
+
+.workspace {
+    display: grid;
+    grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+    gap: 16px;
+    flex: 1;
+    min-height: 0;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--panel-soft);
+}
+
+.header h1 {
+    margin: 0;
+    font-size: 20px;
+}
+
+.subtitle {
+    margin: 2px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.endpoint {
+    font-size: 12px;
+    color: var(--muted);
+    padding: 4px 10px;
+    border: 1px solid var(--panel-soft);
+    border-radius: 999px;
+}
+
+.endpoint.busy {
+    color: var(--accent);
+    border-color: var(--accent);
+}
+
+.header-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.signout {
+    font-size: 12px;
+    color: var(--muted);
+    background: transparent;
+    padding: 4px 10px;
+    border: 1px solid var(--panel-soft);
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.signout:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+}
+
+.messages {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 8px 4px;
+    min-height: 0;
+}
+
+.upload-panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-soft);
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+}
+
+.section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.section-header h2 {
+    margin: 0;
+    font-size: 18px;
+    color: var(--text);
+}
+
+.dropzone {
+    border: 1.5px dashed var(--panel-soft);
+    border-radius: 12px;
+    background: #f8fbff;
+    min-height: 120px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: var(--muted);
+    cursor: pointer;
+    text-align: center;
+    padding: 16px;
+    transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+}
+
+.dropzone:hover,
+.dropzone.drag-active {
+    border-color: var(--accent);
+    background: #eef8ff;
+    transform: translateY(-1px);
+}
+
+.dropzone strong {
+    color: var(--text);
+    font-size: 16px;
+}
+
+.upload-controls {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.upload-controls input {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid var(--panel-soft);
+    border-radius: 10px;
+    background: var(--panel);
+    color: var(--text);
+    padding: 10px 12px;
+    font-size: 14px;
+}
+
+.upload-controls button,
+.remove-file {
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.upload-controls button {
+    background: var(--accent);
+    color: white;
+    padding: 10px 14px;
+}
+
+.upload-controls button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.file-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 220px;
+    overflow: auto;
+}
+
+.file-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: #f8fafc;
+    border: 1px solid var(--panel-soft);
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 13px;
+}
+
+.file-list li span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.remove-file {
+    background: transparent;
+    color: var(--muted);
+    padding: 6px 8px;
+}
+
+.upload-status {
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13px;
+    border: 1px solid var(--panel-soft);
+    background: #f8fafc;
+    color: var(--text);
+}
+
+.upload-status.success {
+    border-color: #86efac;
+    background: #f0fdf4;
+    color: #166534;
+}
+
+.upload-status.error {
+    border-color: #fca5a5;
+    background: #fef2f2;
+    color: #991b1b;
+}
+
+.empty {
+    margin: auto;
+    text-align: center;
+    color: var(--muted);
+}
+
+@media (max-width: 920px) {
+    .workspace {
+        grid-template-columns: 1fr;
+    }
+
+    .upload-controls {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+
+.samples {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.sample {
+    background: var(--panel);
+    border: 1px solid var(--panel-soft);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    text-align: left;
+    font-size: 14px;
+}
+
+.sample:hover:not(:disabled) {
+    border-color: var(--accent);
+}
+
+.bubble {
+    padding: 12px 16px;
+    border-radius: 14px;
+    max-width: 85%;
+    white-space: pre-wrap;
+    line-height: 1.5;
+}
+
+.bubble.user {
+    align-self: flex-end;
+    background: var(--user);
+    color: #ffffff;
+}
+
+.bubble.assistant {
+    align-self: flex-start;
+    background: var(--panel);
+    border: 1px solid var(--panel-soft);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.role {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    opacity: 0.7;
+    margin-bottom: 4px;
+}
+
+.composer {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+    border-top: 1px solid var(--panel-soft);
+    padding-top: 12px;
+}
+
+.composer textarea {
+    flex: 1;
+    resize: none;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--panel-soft);
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 15px;
+    font-family: inherit;
+    max-height: 160px;
+}
+
+.composer textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.composer button {
+    background: var(--accent);
+    color: #ffffff;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 20px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.composer button:disabled,
+.sample:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

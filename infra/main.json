@@ -1,0 +1,1475 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.46.1.21595",
+      "templateHash": "12514007835999103070"
+    }
+  },
+  "parameters": {
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": {
+        "description": "Location for all resources"
+      }
+    },
+    "namePrefix": {
+      "type": "string",
+      "defaultValue": "foundry-demo",
+      "metadata": {
+        "description": "Name prefix for all resources"
+      }
+    },
+    "accountName": {
+      "type": "string",
+      "defaultValue": "[format('{0}-account-{1}', parameters('namePrefix'), uniqueString(resourceGroup().id))]",
+      "metadata": {
+        "description": "Name of the AI Foundry account (AI Services)"
+      }
+    },
+    "projectName": {
+      "type": "string",
+      "defaultValue": "[format('{0}-project', parameters('namePrefix'))]",
+      "metadata": {
+        "description": "Name of the AI Foundry project"
+      }
+    },
+    "modelDeploymentName": {
+      "type": "string",
+      "defaultValue": "gpt-5.6-luna",
+      "metadata": {
+        "description": "Name of the model deployment"
+      }
+    },
+    "modelCapacity": {
+      "type": "int",
+      "defaultValue": 150,
+      "metadata": {
+        "description": "Main model capacity (thousands of tokens per minute)"
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Principal ID (object ID) to grant Azure AI User on the project. Run: az ad signed-in-user show --query id -o tsv"
+      }
+    },
+    "principalType": {
+      "type": "string",
+      "defaultValue": "User",
+      "allowedValues": [
+        "User",
+        "Group",
+        "ServicePrincipal"
+      ],
+      "metadata": {
+        "description": "Principal type for the role assignment"
+      }
+    },
+    "createRoleAssignments": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Create RBAC role assignments from this template. Disable when roles are pre-provisioned to avoid RoleAssignmentExists."
+      }
+    },
+    "existingFoundryUserRoleAssignmentId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Existing Foundry User role assignment resource ID. If set, template reuses it and does not create a new assignment."
+      }
+    },
+    "existingProjectOpenAiUserRoleAssignmentId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Existing project OpenAI User role assignment resource ID. If set, template reuses it and does not create a new assignment."
+      }
+    },
+    "existingStorageBlobDataContributorRoleAssignmentId": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Existing Storage Blob Data Contributor role assignment resource ID. If set, template reuses it and does not create a new assignment."
+      }
+    },
+    "storageAccountName": {
+      "type": "string",
+      "defaultValue": "[take(toLower(replace(format('{0}kb{1}', parameters('namePrefix'), uniqueString(resourceGroup().id)), '-', '')), 24)]",
+      "metadata": {
+        "description": "Name of the Storage account that holds raw KB documents"
+      }
+    },
+    "blobContainerName": {
+      "type": "string",
+      "defaultValue": "kb-documents",
+      "metadata": {
+        "description": "Name of the blob container that holds raw KB documents"
+      }
+    },
+    "containerRegistryName": {
+      "type": "string",
+      "defaultValue": "[take(toLower(replace(format('{0}acr{1}', parameters('namePrefix'), uniqueString(resourceGroup().id)), '-', '')), 50)]",
+      "metadata": {
+        "description": "Name of the Azure Container Registry for hosted-agent images"
+      }
+    },
+    "appServicePlanName": {
+      "type": "string",
+      "defaultValue": "foundry-demo-plan",
+      "metadata": {
+        "description": "Name of the shared Linux App Service plan used by both web apps"
+      }
+    },
+    "frontendAppServiceName": {
+      "type": "string",
+      "defaultValue": "foundry-demo-ui-001",
+      "metadata": {
+        "description": "Name of the Node UI App Service for the frontend app"
+      }
+    },
+    "aguiBackendAppServiceName": {
+      "type": "string",
+      "defaultValue": "foundry-demo-agui-001",
+      "metadata": {
+        "description": "Name of the Python AG-UI backend App Service for the translator"
+      }
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Web/serverfarms",
+      "apiVersion": "2023-01-01",
+      "name": "[parameters('appServicePlanName')]",
+      "location": "[parameters('location')]",
+      "kind": "linux",
+      "sku": {
+        "name": "B1",
+        "tier": "Basic"
+      },
+      "properties": {
+        "reserved": true
+      }
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "foundry",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "accountName": {
+            "value": "[parameters('accountName')]"
+          },
+          "projectName": {
+            "value": "[parameters('projectName')]"
+          },
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "modelDeploymentName": {
+            "value": "[parameters('modelDeploymentName')]"
+          },
+          "modelCapacity": {
+            "value": "[parameters('modelCapacity')]"
+          },
+          "principalId": {
+            "value": "[parameters('principalId')]"
+          },
+          "principalType": {
+            "value": "[parameters('principalType')]"
+          },
+          "createRoleAssignments": {
+            "value": "[parameters('createRoleAssignments')]"
+          },
+          "existingFoundryUserRoleAssignmentId": {
+            "value": "[parameters('existingFoundryUserRoleAssignmentId')]"
+          },
+          "existingProjectOpenAiUserRoleAssignmentId": {
+            "value": "[parameters('existingProjectOpenAiUserRoleAssignmentId')]"
+          },
+          "existingStorageBlobDataContributorRoleAssignmentId": {
+            "value": "[parameters('existingStorageBlobDataContributorRoleAssignmentId')]"
+          },
+          "storageAccountName": {
+            "value": "[parameters('storageAccountName')]"
+          },
+          "blobContainerName": {
+            "value": "[parameters('blobContainerName')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.46.1.21595",
+              "templateHash": "684984014043033071"
+            }
+          },
+          "parameters": {
+            "accountName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the AI Foundry account (AI Services)"
+              }
+            },
+            "projectName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the AI Foundry project"
+              }
+            },
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "Location for all resources"
+              }
+            },
+            "modelDeploymentName": {
+              "type": "string",
+              "defaultValue": "gpt-5.6-luna",
+              "metadata": {
+                "description": "Name for the model deployment"
+              }
+            },
+            "modelCapacity": {
+              "type": "int",
+              "defaultValue": 150,
+              "metadata": {
+                "description": "Capacity in thousands of tokens per minute (TPM)"
+              }
+            },
+            "principalId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Principal ID (object ID) to grant the Foundry User role on the project. Use your own identity for local dev or the container Managed Identity in production."
+              }
+            },
+            "principalType": {
+              "type": "string",
+              "defaultValue": "User",
+              "allowedValues": [
+                "User",
+                "Group",
+                "ServicePrincipal"
+              ],
+              "metadata": {
+                "description": "Principal type for the role assignment (User, ServicePrincipal, etc.)"
+              }
+            },
+            "createRoleAssignments": {
+              "type": "bool",
+              "defaultValue": false,
+              "metadata": {
+                "description": "Create RBAC role assignments from this module. Set false when assignments already exist."
+              }
+            },
+            "existingFoundryUserRoleAssignmentId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Existing Foundry User role assignment resource ID at project scope. When provided, reuse it and skip creation."
+              }
+            },
+            "existingProjectOpenAiUserRoleAssignmentId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Existing Cognitive Services OpenAI User role assignment resource ID for the project identity at account scope. When provided, reuse it and skip creation."
+              }
+            },
+            "existingStorageBlobDataContributorRoleAssignmentId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Existing Storage Blob Data Contributor role assignment resource ID at storage account scope. When provided, reuse it and skip creation."
+              }
+            },
+            "storageAccountName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the Storage account to provision for raw KB documents"
+              }
+            },
+            "blobContainerName": {
+              "type": "string",
+              "defaultValue": "kb-documents",
+              "metadata": {
+                "description": "Name of the blob container that holds raw KB documents"
+              }
+            },
+            "tags": {
+              "type": "object",
+              "defaultValue": {},
+              "metadata": {
+                "description": "Tags to apply to resources"
+              }
+            }
+          },
+          "variables": {
+            "foundryUserRoleId": "53ca6127-db72-4b80-b1b0-d745d6d5456d",
+            "openAiUserRoleId": "5e0bd9bd-7b93-4f28-af87-19fc36ad61bd",
+            "storageBlobDataContributorRoleId": "ba92f5b4-2d11-453d-a403-e96b0029c9fe",
+            "projectEndpointUrl": "[format('https://{0}.services.ai.azure.com/api/projects/{1}', parameters('accountName'), parameters('projectName'))]"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.CognitiveServices/accounts",
+              "apiVersion": "2026-05-01",
+              "name": "[parameters('accountName')]",
+              "location": "[parameters('location')]",
+              "tags": "[parameters('tags')]",
+              "kind": "AIServices",
+              "sku": {
+                "name": "S0"
+              },
+              "identity": {
+                "type": "SystemAssigned"
+              },
+              "properties": {
+                "customSubDomainName": "[parameters('accountName')]",
+                "allowProjectManagement": true,
+                "publicNetworkAccess": "Enabled",
+                "networkAcls": {
+                  "defaultAction": "Allow",
+                  "ipRules": [],
+                  "virtualNetworkRules": []
+                }
+              }
+            },
+            {
+              "type": "Microsoft.CognitiveServices/accounts/projects",
+              "apiVersion": "2026-05-01",
+              "name": "[format('{0}/{1}', parameters('accountName'), parameters('projectName'))]",
+              "location": "[parameters('location')]",
+              "tags": "[parameters('tags')]",
+              "identity": {
+                "type": "SystemAssigned"
+              },
+              "properties": {},
+              "dependsOn": [
+                "[resourceId('Microsoft.CognitiveServices/accounts', parameters('accountName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.CognitiveServices/accounts/deployments",
+              "apiVersion": "2026-05-01",
+              "name": "[format('{0}/{1}', parameters('accountName'), parameters('modelDeploymentName'))]",
+              "sku": {
+                "name": "GlobalStandard",
+                "capacity": "[parameters('modelCapacity')]"
+              },
+              "properties": {
+                "model": {
+                  "format": "OpenAI",
+                  "name": "[parameters('modelDeploymentName')]",
+                  "version": "2026-07-09"
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.CognitiveServices/accounts', parameters('accountName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Storage/storageAccounts",
+              "apiVersion": "2026-04-01",
+              "name": "[parameters('storageAccountName')]",
+              "location": "[parameters('location')]",
+              "tags": "[parameters('tags')]",
+              "kind": "StorageV2",
+              "sku": {
+                "name": "Standard_LRS"
+              },
+              "properties": {
+                "allowBlobPublicAccess": false,
+                "allowSharedKeyAccess": false,
+                "minimumTlsVersion": "TLS1_2",
+                "publicNetworkAccess": "Enabled",
+                "networkAcls": {
+                  "defaultAction": "Allow",
+                  "bypass": "AzureServices"
+                }
+              }
+            },
+            {
+              "type": "Microsoft.Storage/storageAccounts/blobServices",
+              "apiVersion": "2026-04-01",
+              "name": "[format('{0}/{1}', parameters('storageAccountName'), 'default')]",
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+              "apiVersion": "2026-04-01",
+              "name": "[format('{0}/{1}/{2}', parameters('storageAccountName'), 'default', parameters('blobContainerName'))]",
+              "properties": {
+                "publicAccess": "None"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts/blobServices', parameters('storageAccountName'), 'default')]"
+              ]
+            },
+            {
+              "condition": "[and(and(parameters('createRoleAssignments'), not(empty(parameters('principalId')))), empty(parameters('existingFoundryUserRoleAssignmentId')))]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.CognitiveServices/accounts/projects', parameters('accountName'), parameters('projectName'))]",
+              "name": "[guid(resourceId('Microsoft.CognitiveServices/accounts/projects', parameters('accountName'), parameters('projectName')), parameters('principalId'), variables('foundryUserRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('foundryUserRoleId'))]",
+                "principalId": "[parameters('principalId')]",
+                "principalType": "[parameters('principalType')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.CognitiveServices/accounts/projects', parameters('accountName'), parameters('projectName'))]"
+              ]
+            },
+            {
+              "condition": "[and(parameters('createRoleAssignments'), empty(parameters('existingProjectOpenAiUserRoleAssignmentId')))]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.CognitiveServices/accounts', parameters('accountName'))]",
+              "name": "[guid(resourceId('Microsoft.CognitiveServices/accounts', parameters('accountName')), resourceId('Microsoft.CognitiveServices/accounts/projects', parameters('accountName'), parameters('projectName')), variables('openAiUserRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('openAiUserRoleId'))]",
+                "principalId": "[reference(resourceId('Microsoft.CognitiveServices/accounts/projects', parameters('accountName'), parameters('projectName')), '2026-05-01', 'full').identity.principalId]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.CognitiveServices/accounts', parameters('accountName'))]",
+                "[resourceId('Microsoft.CognitiveServices/accounts/projects', parameters('accountName'), parameters('projectName'))]"
+              ]
+            },
+            {
+              "condition": "[and(and(parameters('createRoleAssignments'), not(empty(parameters('principalId')))), empty(parameters('existingStorageBlobDataContributorRoleAssignmentId')))]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName'))]",
+              "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName')), parameters('principalId'), variables('storageBlobDataContributorRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('storageBlobDataContributorRoleId'))]",
+                "principalId": "[parameters('principalId')]",
+                "principalType": "[parameters('principalType')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "accountName": {
+              "type": "string",
+              "value": "[parameters('accountName')]"
+            },
+            "accountId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.CognitiveServices/accounts', parameters('accountName'))]"
+            },
+            "accountEndpoint": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.CognitiveServices/accounts', parameters('accountName')), '2026-05-01').endpoint]"
+            },
+            "projectName": {
+              "type": "string",
+              "value": "[parameters('projectName')]"
+            },
+            "projectId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.CognitiveServices/accounts/projects', parameters('accountName'), parameters('projectName'))]"
+            },
+            "projectEndpoint": {
+              "type": "string",
+              "value": "[variables('projectEndpointUrl')]"
+            },
+            "openAiEndpoint": {
+              "type": "string",
+              "value": "[format('https://{0}.openai.azure.com/openai/v1/', parameters('accountName'))]"
+            },
+            "agentResponsesEndpoint": {
+              "type": "string",
+              "value": "[format('{0}/agents/oexcelerate-workflow/endpoint/protocols/openai/responses?api-version=v1', variables('projectEndpointUrl'))]"
+            },
+            "projectPrincipalId": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.CognitiveServices/accounts/projects', parameters('accountName'), parameters('projectName')), '2026-05-01', 'full').identity.principalId]"
+            },
+            "modelDeploymentName": {
+              "type": "string",
+              "value": "[parameters('modelDeploymentName')]"
+            },
+            "storageAccountName": {
+              "type": "string",
+              "value": "[parameters('storageAccountName')]"
+            },
+            "blobEndpoint": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName')), '2026-04-01').primaryEndpoints.blob]"
+            },
+            "blobContainerName": {
+              "type": "string",
+              "value": "[parameters('blobContainerName')]"
+            },
+            "foundryUserRoleAssignmentId": {
+              "type": "string",
+              "value": "[if(not(empty(parameters('existingFoundryUserRoleAssignmentId'))), parameters('existingFoundryUserRoleAssignmentId'), if(and(parameters('createRoleAssignments'), not(empty(parameters('principalId')))), extensionResourceId(resourceId('Microsoft.CognitiveServices/accounts/projects', parameters('accountName'), parameters('projectName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.CognitiveServices/accounts/projects', parameters('accountName'), parameters('projectName')), parameters('principalId'), variables('foundryUserRoleId'))), ''))]"
+            },
+            "projectOpenAiUserRoleAssignmentId": {
+              "type": "string",
+              "value": "[if(not(empty(parameters('existingProjectOpenAiUserRoleAssignmentId'))), parameters('existingProjectOpenAiUserRoleAssignmentId'), if(parameters('createRoleAssignments'), extensionResourceId(resourceId('Microsoft.CognitiveServices/accounts', parameters('accountName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.CognitiveServices/accounts', parameters('accountName')), resourceId('Microsoft.CognitiveServices/accounts/projects', parameters('accountName'), parameters('projectName')), variables('openAiUserRoleId'))), ''))]"
+            },
+            "storageBlobDataContributorRoleAssignmentId": {
+              "type": "string",
+              "value": "[if(not(empty(parameters('existingStorageBlobDataContributorRoleAssignmentId'))), parameters('existingStorageBlobDataContributorRoleAssignmentId'), if(and(parameters('createRoleAssignments'), not(empty(parameters('principalId')))), extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName')), parameters('principalId'), variables('storageBlobDataContributorRoleId'))), ''))]"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "containerRegistry",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "containerRegistryName": {
+            "value": "[parameters('containerRegistryName')]"
+          },
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "pushPrincipalId": {
+            "value": "[parameters('principalId')]"
+          },
+          "pushPrincipalType": {
+            "value": "[parameters('principalType')]"
+          },
+          "pullPrincipalId": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.projectPrincipalId.value]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.46.1.21595",
+              "templateHash": "4549774251462274026"
+            }
+          },
+          "parameters": {
+            "containerRegistryName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the Azure Container Registry"
+              }
+            },
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "Location for the registry"
+              }
+            },
+            "tags": {
+              "type": "object",
+              "defaultValue": {},
+              "metadata": {
+                "description": "Tags to apply"
+              }
+            },
+            "pushPrincipalId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Principal ID of the developer/CI identity that pushes the image (AcrPush). Empty to skip."
+              }
+            },
+            "pushPrincipalType": {
+              "type": "string",
+              "defaultValue": "User",
+              "allowedValues": [
+                "User",
+                "Group",
+                "ServicePrincipal"
+              ],
+              "metadata": {
+                "description": "Principal type for the push role assignment"
+              }
+            },
+            "pullPrincipalId": {
+              "type": "string",
+              "metadata": {
+                "description": "Principal ID of the runtime identity that pulls the image (AcrPull), e.g. the Foundry project identity."
+              }
+            }
+          },
+          "variables": {
+            "acrPushRoleId": "8311e382-0749-4cb8-b61a-304f252e45ec",
+            "acrPullRoleId": "7f951dda-4ed3-4680-a7ca-43fe172d538d"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.ContainerRegistry/registries",
+              "apiVersion": "2023-11-01-preview",
+              "name": "[parameters('containerRegistryName')]",
+              "location": "[parameters('location')]",
+              "tags": "[parameters('tags')]",
+              "sku": {
+                "name": "Basic"
+              },
+              "properties": {
+                "adminUserEnabled": false
+              }
+            },
+            {
+              "condition": "[not(empty(parameters('pushPrincipalId')))]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.ContainerRegistry/registries', parameters('containerRegistryName'))]",
+              "name": "[guid(resourceId('Microsoft.ContainerRegistry/registries', parameters('containerRegistryName')), parameters('pushPrincipalId'), variables('acrPushRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('acrPushRoleId'))]",
+                "principalId": "[parameters('pushPrincipalId')]",
+                "principalType": "[parameters('pushPrincipalType')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ContainerRegistry/registries', parameters('containerRegistryName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.ContainerRegistry/registries', parameters('containerRegistryName'))]",
+              "name": "[guid(resourceId('Microsoft.ContainerRegistry/registries', parameters('containerRegistryName')), parameters('pullPrincipalId'), variables('acrPullRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('acrPullRoleId'))]",
+                "principalId": "[parameters('pullPrincipalId')]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ContainerRegistry/registries', parameters('containerRegistryName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "loginServer": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.ContainerRegistry/registries', parameters('containerRegistryName')), '2023-11-01-preview').loginServer]"
+            },
+            "name": {
+              "type": "string",
+              "value": "[parameters('containerRegistryName')]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'foundry')]"
+      ]
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "frontendUiAppService",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "namePrefix": {
+            "value": "[parameters('namePrefix')]"
+          },
+          "webAppName": {
+            "value": "[parameters('frontendAppServiceName')]"
+          },
+          "appServicePlanName": {
+            "value": "[parameters('appServicePlanName')]"
+          },
+          "serverFarmId": {
+            "value": "[resourceId('Microsoft.Web/serverfarms', parameters('appServicePlanName'))]"
+          },
+          "azdServiceName": {
+            "value": "ui"
+          },
+          "linuxFxVersion": {
+            "value": "NODE|22-lts"
+          },
+          "appCommandLine": {
+            "value": "NODE_ENV=production npm start"
+          },
+          "storageAccountName": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.storageAccountName.value]"
+          },
+          "storageAccountUrl": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.blobEndpoint.value]"
+          },
+          "storageContainerName": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.blobContainerName.value]"
+          },
+          "upstreamAguiUrl": {
+            "value": "[format('{0}/oexcelerate', reference(resourceId('Microsoft.Resources/deployments', 'aguiBackendAppService'), '2025-04-01').outputs.webAppUrl.value)]"
+          },
+          "authEnabled": {
+            "value": false
+          },
+          "publicOrigin": {
+            "value": "[format('https://{0}.azurewebsites.net', parameters('frontendAppServiceName'))]"
+          },
+          "storageAuthMode": {
+            "value": "managed_identity"
+          },
+          "allowedStorageContainers": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.blobContainerName.value]"
+          },
+          "createRoleAssignments": {
+            "value": false
+          },
+          "existingStorageBlobDataContributorRoleAssignmentId": {
+            "value": ""
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.46.1.21595",
+              "templateHash": "10814243765419680353"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "Location for the App Service resources"
+              }
+            },
+            "namePrefix": {
+              "type": "string",
+              "metadata": {
+                "description": "Base name used to build resource names"
+              }
+            },
+            "appServicePlanName": {
+              "type": "string",
+              "defaultValue": "foundry-demo-plan",
+              "metadata": {
+                "description": "Name of the shared App Service plan for the UI app"
+              }
+            },
+            "serverFarmId": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource ID of the shared Linux App Service plan used by both web apps"
+              }
+            },
+            "webAppName": {
+              "type": "string",
+              "defaultValue": "foundry-demo-ui-001",
+              "metadata": {
+                "description": "Name of the Linux App Service that hosts the UI Node app"
+              }
+            },
+            "azdServiceName": {
+              "type": "string",
+              "defaultValue": "ui",
+              "metadata": {
+                "description": "Azd service tag required so azd can identify the App Service resource for deploy/publish actions"
+              }
+            },
+            "storageAccountName": {
+              "type": "string",
+              "metadata": {
+                "description": "Storage account name used for UI uploads and citation previews"
+              }
+            },
+            "storageAccountUrl": {
+              "type": "string",
+              "metadata": {
+                "description": "Storage account blob endpoint used for UI uploads and citation previews"
+              }
+            },
+            "storageContainerName": {
+              "type": "string",
+              "metadata": {
+                "description": "Default blob container used for UI uploads"
+              }
+            },
+            "enableSystemAssignedIdentity": {
+              "type": "bool",
+              "defaultValue": true,
+              "metadata": {
+                "description": "Whether to enable system-assigned managed identity for the app"
+              }
+            },
+            "createRoleAssignments": {
+              "type": "bool",
+              "defaultValue": false,
+              "metadata": {
+                "description": "Set false to skip role assignments if they already exist"
+              }
+            },
+            "existingStorageBlobDataContributorRoleAssignmentId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Existing Storage Blob Data Contributor assignment at storage-scope to reuse, if already created"
+              }
+            },
+            "linuxFxVersion": {
+              "type": "string",
+              "defaultValue": "NODE|22-lts",
+              "metadata": {
+                "description": "Runtime stack for the UI web app"
+              }
+            },
+            "appCommandLine": {
+              "type": "string",
+              "defaultValue": "NODE_ENV=production npm start",
+              "metadata": {
+                "description": "Application startup command for the UI web app"
+              }
+            },
+            "upstreamAguiUrl": {
+              "type": "string",
+              "metadata": {
+                "description": "Upstream AG-UI endpoint the BFF proxies to"
+              }
+            },
+            "authEnabled": {
+              "type": "bool",
+              "defaultValue": false,
+              "metadata": {
+                "description": "Whether Entra auth is enabled for the BFF"
+              }
+            },
+            "publicOrigin": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Public origin of the UI app used for callback URL construction"
+              }
+            },
+            "storageAuthMode": {
+              "type": "string",
+              "defaultValue": "managed_identity",
+              "metadata": {
+                "description": "Storage auth mode used by the BFF"
+              }
+            },
+            "allowedStorageContainers": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Optional comma-separated allowlist of blob containers the UI may write to"
+              }
+            }
+          },
+          "variables": {
+            "storageBlobDataContributorRoleId": "ba92f5b4-2d11-453d-a403-e96b0029c9fe"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Web/sites",
+              "apiVersion": "2023-01-01",
+              "name": "[parameters('webAppName')]",
+              "location": "[parameters('location')]",
+              "tags": {
+                "azd-service-name": "[parameters('azdServiceName')]"
+              },
+              "kind": "app,linux",
+              "identity": "[if(parameters('enableSystemAssignedIdentity'), createObject('type', 'SystemAssigned'), null())]",
+              "properties": {
+                "serverFarmId": "[parameters('serverFarmId')]",
+                "httpsOnly": true,
+                "siteConfig": {
+                  "linuxFxVersion": "[parameters('linuxFxVersion')]",
+                  "appCommandLine": "[parameters('appCommandLine')]",
+                  "ftpsState": "FtpsOnly",
+                  "minTlsVersion": "1.2",
+                  "http20Enabled": false,
+                  "alwaysOn": true,
+                  "appSettings": [
+                    {
+                      "name": "WEBSITES_PORT",
+                      "value": "8080"
+                    },
+                    {
+                      "name": "PORT",
+                      "value": "8080"
+                    },
+                    {
+                      "name": "SCM_DO_BUILD_DURING_DEPLOYMENT",
+                      "value": "true"
+                    },
+                    {
+                      "name": "UPSTREAM_AGUI_URL",
+                      "value": "[parameters('upstreamAguiUrl')]"
+                    },
+                    {
+                      "name": "AUTH_ENABLED",
+                      "value": "[string(parameters('authEnabled'))]"
+                    },
+                    {
+                      "name": "PUBLIC_ORIGIN",
+                      "value": "[parameters('publicOrigin')]"
+                    },
+                    {
+                      "name": "AZURE_STORAGE_ACCOUNT_NAME",
+                      "value": "[parameters('storageAccountName')]"
+                    },
+                    {
+                      "name": "AZURE_STORAGE_ACCOUNT_URL",
+                      "value": "[parameters('storageAccountUrl')]"
+                    },
+                    {
+                      "name": "AZURE_STORAGE_CONTAINER_NAME",
+                      "value": "[parameters('storageContainerName')]"
+                    },
+                    {
+                      "name": "AZURE_STORAGE_AUTH_MODE",
+                      "value": "[parameters('storageAuthMode')]"
+                    },
+                    {
+                      "name": "AZURE_STORAGE_ALLOWED_CONTAINERS",
+                      "value": "[parameters('allowedStorageContainers')]"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "condition": "[and(parameters('createRoleAssignments'), empty(parameters('existingStorageBlobDataContributorRoleAssignmentId')))]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName'))]",
+              "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName')), resourceId('Microsoft.Web/sites', parameters('webAppName')), variables('storageBlobDataContributorRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('storageBlobDataContributorRoleId'))]",
+                "principalId": "[reference(resourceId('Microsoft.Web/sites', parameters('webAppName')), '2023-01-01', 'full').identity.principalId]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Web/sites', parameters('webAppName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "appServicePlanName": {
+              "type": "string",
+              "value": "[parameters('appServicePlanName')]"
+            },
+            "webAppName": {
+              "type": "string",
+              "value": "[parameters('webAppName')]"
+            },
+            "webAppDefaultHostName": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.Web/sites', parameters('webAppName')), '2023-01-01').defaultHostName]"
+            },
+            "webAppUrl": {
+              "type": "string",
+              "value": "[format('https://{0}', reference(resourceId('Microsoft.Web/sites', parameters('webAppName')), '2023-01-01').defaultHostName)]"
+            },
+            "principalId": {
+              "type": "string",
+              "value": "[if(parameters('enableSystemAssignedIdentity'), reference(resourceId('Microsoft.Web/sites', parameters('webAppName')), '2023-01-01', 'full').identity.principalId, '')]"
+            },
+            "storageBlobDataContributorRoleAssignmentId": {
+              "type": "string",
+              "value": "[if(not(empty(parameters('existingStorageBlobDataContributorRoleAssignmentId'))), parameters('existingStorageBlobDataContributorRoleAssignmentId'), if(parameters('createRoleAssignments'), extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName')), resourceId('Microsoft.Web/sites', parameters('webAppName')), variables('storageBlobDataContributorRoleId'))), ''))]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'aguiBackendAppService')]",
+        "[resourceId('Microsoft.Resources/deployments', 'foundry')]",
+        "[resourceId('Microsoft.Web/serverfarms', parameters('appServicePlanName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "aguiBackendAppService",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "namePrefix": {
+            "value": "[parameters('namePrefix')]"
+          },
+          "webAppName": {
+            "value": "[parameters('aguiBackendAppServiceName')]"
+          },
+          "appServicePlanName": {
+            "value": "[parameters('appServicePlanName')]"
+          },
+          "serverFarmId": {
+            "value": "[resourceId('Microsoft.Web/serverfarms', parameters('appServicePlanName'))]"
+          },
+          "azdServiceName": {
+            "value": "agui-translator"
+          },
+          "linuxFxVersion": {
+            "value": "PYTHON|3.12"
+          },
+          "appCommandLine": {
+            "value": "uvicorn app_agui:app --host 0.0.0.0 --port 8090"
+          },
+          "cognitiveServicesAccountName": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.accountName.value]"
+          },
+          "storageAccountName": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.storageAccountName.value]"
+          },
+          "createRoleAssignments": {
+            "value": false
+          },
+          "existingOpenAiUserRoleAssignmentId": {
+            "value": ""
+          },
+          "existingStorageBlobDataContributorRoleAssignmentId": {
+            "value": ""
+          },
+          "upstreamBaseUrl": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.agentResponsesEndpoint.value]"
+          },
+          "upstreamModel": {
+            "value": "oexcelerate-workflow"
+          },
+          "upstreamApiVersion": {
+            "value": "v1"
+          },
+          "upstreamScope": {
+            "value": "https://ai.azure.com/.default"
+          },
+          "allowedOrigins": {
+            "value": "https://localhost:5173,http://localhost:5173,http://localhost:3000,http://127.0.0.1:3000"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.46.1.21595",
+              "templateHash": "11770818120045544590"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string",
+              "metadata": {
+                "description": "Location for the App Service resources"
+              }
+            },
+            "namePrefix": {
+              "type": "string",
+              "metadata": {
+                "description": "Base name used to build resource names"
+              }
+            },
+            "appServicePlanName": {
+              "type": "string",
+              "defaultValue": "foundry-demo-plan",
+              "metadata": {
+                "description": "Name of the shared App Service plan for the AG-UI backend"
+              }
+            },
+            "serverFarmId": {
+              "type": "string",
+              "metadata": {
+                "description": "Resource ID of the shared Linux App Service plan used by both web apps"
+              }
+            },
+            "webAppName": {
+              "type": "string",
+              "defaultValue": "foundry-demo-agui-001",
+              "metadata": {
+                "description": "Name of the Linux App Service that hosts the AG-UI backend"
+              }
+            },
+            "azdServiceName": {
+              "type": "string",
+              "defaultValue": "agui-translator",
+              "metadata": {
+                "description": "Azd service tag required so azd can identify the App Service resource for deploy/publish actions"
+              }
+            },
+            "cognitiveServicesAccountName": {
+              "type": "string",
+              "metadata": {
+                "description": "Name of the Azure AI Services account used by the backend"
+              }
+            },
+            "storageAccountName": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Storage account name if the backend is given blob access for citations or uploads"
+              }
+            },
+            "enableSystemAssignedIdentity": {
+              "type": "bool",
+              "defaultValue": true,
+              "metadata": {
+                "description": "Whether to enable system-assigned managed identity for the app"
+              }
+            },
+            "createRoleAssignments": {
+              "type": "bool",
+              "defaultValue": false,
+              "metadata": {
+                "description": "Set false to skip role assignments if they already exist"
+              }
+            },
+            "existingOpenAiUserRoleAssignmentId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Existing Cognitive Services OpenAI User assignment at account scope to reuse, if already created"
+              }
+            },
+            "existingStorageBlobDataContributorRoleAssignmentId": {
+              "type": "string",
+              "defaultValue": "",
+              "metadata": {
+                "description": "Existing Storage Blob Data Contributor assignment at storage scope to reuse, if already created"
+              }
+            },
+            "linuxFxVersion": {
+              "type": "string",
+              "defaultValue": "PYTHON|3.12",
+              "metadata": {
+                "description": "Runtime stack for the AG-UI backend"
+              }
+            },
+            "appCommandLine": {
+              "type": "string",
+              "defaultValue": "uvicorn app_agui:app --host 0.0.0.0 --port 8090",
+              "metadata": {
+                "description": "Startup command for the backend"
+              }
+            },
+            "upstreamBaseUrl": {
+              "type": "string",
+              "metadata": {
+                "description": "URL of the upstream Foundry or APIM endpoint the backend calls"
+              }
+            },
+            "upstreamModel": {
+              "type": "string",
+              "defaultValue": "oexcelerateWorkflow",
+              "metadata": {
+                "description": "Model name expected by the upstream responses endpoint"
+              }
+            },
+            "upstreamApiVersion": {
+              "type": "string",
+              "defaultValue": "v1",
+              "metadata": {
+                "description": "API version expected by the upstream Responses endpoint"
+              }
+            },
+            "upstreamScope": {
+              "type": "string",
+              "defaultValue": "https://ai.azure.com/.default",
+              "metadata": {
+                "description": "Entra scope for the managed identity token"
+              }
+            },
+            "allowedOrigins": {
+              "type": "string",
+              "defaultValue": "http://localhost:3000,http://127.0.0.1:3000",
+              "metadata": {
+                "description": "List of allowed browser origins for CORS"
+              }
+            }
+          },
+          "variables": {
+            "openAiUserRoleId": "5e0bd9bd-7b93-4f28-af87-19fc36ad61bd",
+            "storageBlobDataContributorRoleId": "ba92f5b4-2d11-453d-a403-e96b0029c9fe"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Web/sites",
+              "apiVersion": "2023-01-01",
+              "name": "[parameters('webAppName')]",
+              "location": "[parameters('location')]",
+              "tags": {
+                "azd-service-name": "[parameters('azdServiceName')]"
+              },
+              "kind": "app,linux",
+              "identity": "[if(parameters('enableSystemAssignedIdentity'), createObject('type', 'SystemAssigned'), null())]",
+              "properties": {
+                "serverFarmId": "[parameters('serverFarmId')]",
+                "httpsOnly": true,
+                "siteConfig": {
+                  "linuxFxVersion": "[parameters('linuxFxVersion')]",
+                  "appCommandLine": "[parameters('appCommandLine')]",
+                  "ftpsState": "FtpsOnly",
+                  "minTlsVersion": "1.2",
+                  "http20Enabled": false,
+                  "alwaysOn": true,
+                  "use32BitWorkerProcess": false,
+                  "appSettings": [
+                    {
+                      "name": "WEBSITES_PORT",
+                      "value": "8090"
+                    },
+                    {
+                      "name": "PORT",
+                      "value": "8090"
+                    },
+                    {
+                      "name": "SCM_DO_BUILD_DURING_DEPLOYMENT",
+                      "value": "true"
+                    },
+                    {
+                      "name": "COMPRESS_DESTINATION_DIR",
+                      "value": "false"
+                    },
+                    {
+                      "name": "AGUI_PATH",
+                      "value": "/oexcelerate"
+                    },
+                    {
+                      "name": "AGUI_UPSTREAM_BASE_URL",
+                      "value": "[parameters('upstreamBaseUrl')]"
+                    },
+                    {
+                      "name": "AGUI_UPSTREAM_MODEL",
+                      "value": "[parameters('upstreamModel')]"
+                    },
+                    {
+                      "name": "AGUI_UPSTREAM_API_VERSION",
+                      "value": "[parameters('upstreamApiVersion')]"
+                    },
+                    {
+                      "name": "AGUI_UPSTREAM_SCOPE",
+                      "value": "[parameters('upstreamScope')]"
+                    },
+                    {
+                      "name": "ALLOWED_ORIGINS",
+                      "value": "[parameters('allowedOrigins')]"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "condition": "[and(parameters('createRoleAssignments'), empty(parameters('existingOpenAiUserRoleAssignmentId')))]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.CognitiveServices/accounts', parameters('cognitiveServicesAccountName'))]",
+              "name": "[guid(resourceId('Microsoft.CognitiveServices/accounts', parameters('cognitiveServicesAccountName')), resourceId('Microsoft.Web/sites', parameters('webAppName')), variables('openAiUserRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('openAiUserRoleId'))]",
+                "principalId": "[reference(resourceId('Microsoft.Web/sites', parameters('webAppName')), '2023-01-01', 'full').identity.principalId]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Web/sites', parameters('webAppName'))]"
+              ]
+            },
+            {
+              "condition": "[and(and(parameters('createRoleAssignments'), not(empty(parameters('storageAccountName')))), empty(parameters('existingStorageBlobDataContributorRoleAssignmentId')))]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName'))]",
+              "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName')), resourceId('Microsoft.Web/sites', parameters('webAppName')), variables('storageBlobDataContributorRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('storageBlobDataContributorRoleId'))]",
+                "principalId": "[reference(resourceId('Microsoft.Web/sites', parameters('webAppName')), '2023-01-01', 'full').identity.principalId]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Web/sites', parameters('webAppName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "appServicePlanName": {
+              "type": "string",
+              "value": "[parameters('appServicePlanName')]"
+            },
+            "webAppName": {
+              "type": "string",
+              "value": "[parameters('webAppName')]"
+            },
+            "webAppDefaultHostName": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.Web/sites', parameters('webAppName')), '2023-01-01').defaultHostName]"
+            },
+            "webAppUrl": {
+              "type": "string",
+              "value": "[format('https://{0}', reference(resourceId('Microsoft.Web/sites', parameters('webAppName')), '2023-01-01').defaultHostName)]"
+            },
+            "principalId": {
+              "type": "string",
+              "value": "[if(parameters('enableSystemAssignedIdentity'), reference(resourceId('Microsoft.Web/sites', parameters('webAppName')), '2023-01-01', 'full').identity.principalId, '')]"
+            },
+            "openAiUserRoleAssignmentId": {
+              "type": "string",
+              "value": "[if(not(empty(parameters('existingOpenAiUserRoleAssignmentId'))), parameters('existingOpenAiUserRoleAssignmentId'), if(parameters('createRoleAssignments'), extensionResourceId(resourceId('Microsoft.CognitiveServices/accounts', parameters('cognitiveServicesAccountName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.CognitiveServices/accounts', parameters('cognitiveServicesAccountName')), resourceId('Microsoft.Web/sites', parameters('webAppName')), variables('openAiUserRoleId'))), ''))]"
+            },
+            "storageBlobDataContributorRoleAssignmentId": {
+              "type": "string",
+              "value": "[if(not(empty(parameters('existingStorageBlobDataContributorRoleAssignmentId'))), parameters('existingStorageBlobDataContributorRoleAssignmentId'), if(and(parameters('createRoleAssignments'), not(empty(parameters('storageAccountName')))), extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccountName')), resourceId('Microsoft.Web/sites', parameters('webAppName')), variables('storageBlobDataContributorRoleId'))), ''))]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', 'foundry')]",
+        "[resourceId('Microsoft.Web/serverfarms', parameters('appServicePlanName'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "accountName": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.accountName.value]"
+    },
+    "accountId": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.accountId.value]"
+    },
+    "projectName": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.projectName.value]"
+    },
+    "AZURE_AI_PROJECT_ID": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.projectId.value]"
+    },
+    "FOUNDRY_PROJECT_ENDPOINT": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.projectEndpoint.value]"
+    },
+    "AZURE_FOUNDRY_PROJECT_ENDPOINT": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.projectEndpoint.value]"
+    },
+    "AZURE_OPENAI_ENDPOINT": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.openAiEndpoint.value]"
+    },
+    "AZURE_MODEL_DEPLOYMENT_NAME": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.modelDeploymentName.value]"
+    },
+    "AZURE_OPENAI_DEPLOYMENT": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.modelDeploymentName.value]"
+    },
+    "AZURE_STORAGE_BLOB_ENDPOINT": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.blobEndpoint.value]"
+    },
+    "AZURE_STORAGE_ACCOUNT_URL": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.blobEndpoint.value]"
+    },
+    "AZURE_STORAGE_CONTAINER_NAME": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.blobContainerName.value]"
+    },
+    "AZURE_STORAGE_AUTH_MODE": {
+      "type": "string",
+      "value": "managed_identity"
+    },
+    "MEMORY_ENABLE": {
+      "type": "string",
+      "value": "false"
+    },
+    "AZURE_CONTAINER_REGISTRY_ENDPOINT": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'containerRegistry'), '2025-04-01').outputs.loginServer.value]"
+    },
+    "AZURE_TENANT_ID": {
+      "type": "string",
+      "value": "[subscription().tenantId]"
+    },
+    "AGUI_UPSTREAM_BASE_URL": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.openAiEndpoint.value]"
+    },
+    "AGUI_UPSTREAM_API_VERSION": {
+      "type": "string",
+      "value": "v1"
+    },
+    "AGUI_UPSTREAM_MODEL": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'foundry'), '2025-04-01').outputs.modelDeploymentName.value]"
+    },
+    "AGUI_UPSTREAM_SCOPE": {
+      "type": "string",
+      "value": "https://ai.azure.com/.default"
+    },
+    "UI_APP_SERVICE_NAME": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'frontendUiAppService'), '2025-04-01').outputs.webAppName.value]"
+    },
+    "UI_APP_SERVICE_URL": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'frontendUiAppService'), '2025-04-01').outputs.webAppUrl.value]"
+    },
+    "UI_APP_SERVICE_DEFAULT_HOST_NAME": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'frontendUiAppService'), '2025-04-01').outputs.webAppDefaultHostName.value]"
+    },
+    "AGUI_BACKEND_APP_SERVICE_NAME": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'aguiBackendAppService'), '2025-04-01').outputs.webAppName.value]"
+    },
+    "AGUI_BACKEND_APP_SERVICE_URL": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'aguiBackendAppService'), '2025-04-01').outputs.webAppUrl.value]"
+    },
+    "AGUI_BACKEND_APP_SERVICE_DEFAULT_HOST_NAME": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'aguiBackendAppService'), '2025-04-01').outputs.webAppDefaultHostName.value]"
+    },
+    "UI_APP_SERVICE_STORAGE_ROLE_ASSIGNMENT_ID": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'frontendUiAppService'), '2025-04-01').outputs.storageBlobDataContributorRoleAssignmentId.value]"
+    },
+    "AGUI_BACKEND_OPENAI_ROLE_ASSIGNMENT_ID": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'aguiBackendAppService'), '2025-04-01').outputs.openAiUserRoleAssignmentId.value]"
+    },
+    "AGUI_BACKEND_STORAGE_ROLE_ASSIGNMENT_ID": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', 'aguiBackendAppService'), '2025-04-01').outputs.storageBlobDataContributorRoleAssignmentId.value]"
+    }
+  }
+}

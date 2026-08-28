@@ -1,0 +1,54 @@
+<!--
+  APIM policy: Agent-Responses API (Layer 1)
+  Fronts the Foundry hosted agent's POST /responses endpoint for the AG-UI
+  translator container. This path carries streaming SSE, so NO response-body
+  policies are used (they would buffer and break the stream). Throttling here is
+  by request/connection count and caller identity, NOT tokens.
+-->
+<policies>
+  <inbound>
+    <base />
+    <!-- Authenticate the caller (the AG-UI translator) by its Entra token.
+         The translator sends a managed-identity bearer token; APIM verifies the
+         issuer and audience. No subscription keys are used on this API. -->
+    <validate-jwt header-name="Authorization" failed-validation-httpcode="401" require-scheme="Bearer">
+      <openid-config url="https://login.microsoftonline.com/{{tenant-id}}/v2.0/.well-known/openid-configuration" />
+      <audiences>
+        <audience>{{api-audience}}</audience>
+      </audiences>
+      <required-claims>
+        <claim name="roles" match="any">
+          <value>Agent.Invoke</value>
+        </claim>
+      </required-claims>
+    </validate-jwt>
+
+    <!-- Per-caller request throttling (request count, not tokens). -->
+    <rate-limit-by-key calls="120" renewal-period="60"
+      counter-key="@(context.Request.Headers.GetValueOrDefault("Authorization","").Length > 0 ? context.Request.Headers.GetValueOrDefault("Authorization","") : context.Request.IpAddress)"
+      remaining-calls-header-name="x-ratelimit-remaining-calls" />
+
+    <!-- Inject the backend credential so the browser/translator never holds it.
+         APIM's managed identity obtains an Entra token for the hosted agent. -->
+    <authentication-managed-identity resource="{{hosted-agent-audience}}" />
+
+    <!-- The Foundry hosted-agent Responses endpoint requires the Azure
+         api-version query parameter, which the OpenAI Responses SDK does not
+         send. Inject it here so the backend call is well-formed. -->
+    <set-query-parameter name="api-version" exists-action="override">
+      <value>v1</value>
+    </set-query-parameter>
+
+    <set-backend-service backend-id="hosted-agent" />
+  </inbound>
+  <backend>
+    <!-- Stream the Responses SSE straight through: do not buffer. -->
+    <forward-request timeout="300" buffer-response="false" />
+  </backend>
+  <outbound>
+    <base />
+  </outbound>
+  <on-error>
+    <base />
+  </on-error>
+</policies>

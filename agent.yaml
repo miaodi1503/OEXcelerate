@@ -1,0 +1,33 @@
+kind: hosted
+name: oexcelerate-workflow
+protocols:
+  - protocol: responses
+    version: 1.0.0
+resources:
+  cpu:  "0.25"
+  memory: "0.5Gi"
+environment_variables:
+  # Foundry injects FOUNDRY_PROJECT_ENDPOINT, but we mirror it under the legacy
+  # name used by app_hosted.py in case platform injection is delayed.
+  - name: AZURE_FOUNDRY_PROJECT_ENDPOINT
+    value: ${FOUNDRY_PROJECT_ENDPOINT}
+  # Foundry should inject AZURE_AI_MODEL_DEPLOYMENT_NAME, but we set it
+  # explicitly (plus the local-dev fallback names) so the container starts
+  # reliably when platform injection is missing.
+  - name: AZURE_AI_MODEL_DEPLOYMENT_NAME
+    value: ${AZURE_AI_MODEL_DEPLOYMENT_NAME}
+  - name: AZURE_MODEL_DEPLOYMENT_NAME
+    value: ${AZURE_AI_MODEL_DEPLOYMENT_NAME}
+  - name: AZURE_OPENAI_DEPLOYMENT
+    value: ${AZURE_AI_MODEL_DEPLOYMENT_NAME}
+  # Reference files uploaded through the web UI are loaded from this container
+  # at workflow ingress. Use managed identity (the default) in hosted runs.
+  - name: AZURE_STORAGE_ACCOUNT_URL
+    value: ${AZURE_STORAGE_ACCOUNT_URL}
+  - name: AZURE_STORAGE_CONTAINER_NAME
+    value: ${AZURE_STORAGE_CONTAINER_NAME}
+  - name: AZURE_STORAGE_AUTH_MODE
+    value: ${AZURE_STORAGE_AUTH_MODE}
+  # This OE workflow has no Foundry memory store configured or required.
+  - name: MEMORY_ENABLED
+    value: "false"
